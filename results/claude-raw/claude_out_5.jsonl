@@ -1,0 +1,29 @@
+{"id": "test-145", "findings": [{"rule": "R5", "line": 14}, {"rule": "R1", "line": 38}]}
+{"id": "test-146", "findings": [{"rule": "R5", "line": 14}, {"rule": "R8", "line": 19}, {"rule": "R1", "line": 35}]}
+{"id": "test-147", "findings": [{"rule": "R5", "line": 14}, {"rule": "R6", "line": 32}, {"rule": "R7", "line": 33}]}
+{"id": "test-148", "findings": [{"rule": "R8", "line": 15}, {"rule": "R4", "line": 21}, {"rule": "R7", "line": 28}]}
+{"id": "test-149", "findings": [{"rule": "R3", "line": 15}, {"rule": "R1", "line": 34}]}
+{"id": "wild-0", "findings": [{"rule": "R6", "line": 9}]}
+{"id": "wild-1", "findings": [{"rule": "R3", "line": 5}]}
+{"id": "wild-2", "findings": []}
+{"id": "wild-3", "findings": [{"rule": "R8", "line": 5}, {"rule": "R5", "line": 6}, {"rule": "R7", "line": 9}]}
+{"id": "wild-4", "findings": [{"rule": "R4", "line": 9}, {"rule": "R2", "line": 14}]}
+{"id": "wild-5", "findings": []}
+{"id": "wild-6", "findings": [{"rule": "R1", "line": 13}]}
+{"id": "wild-7", "findings": []}
+{"id": "wild-8", "findings": []}
+{"id": "wild-9", "findings": [{"rule": "R4", "line": 9}]}
+{"id": "wild-10", "findings": [{"rule": "R3", "line": 4}]}
+{"id": "wild-11", "findings": [{"rule": "R7", "line": 6}, {"rule": "R6", "line": 8}]}
+{"id": "wild-12", "findings": []}
+{"id": "wild-13", "findings": [{"rule": "R5", "line": 7}, {"rule": "R6", "line": 13}]}
+{"id": "wild-14", "findings": [{"rule": "R8", "line": 8}]}
+{"id": "wild-15", "findings": []}
+{"id": "wild-16", "findings": [{"rule": "R4", "line": 9}]}
+{"id": "wild-17", "findings": []}
+{"id": "wild-18", "findings": [{"rule": "R2", "line": 10}, {"rule": "R7", "line": 12}]}
+{"id": "wild-19", "findings": [{"rule": "R5", "line": 9}]}
+{"id": "wild-20", "findings": []}
+{"id": "wild-21", "findings": [{"rule": "R3", "line": 5}, {"rule": "R6", "line": 11}]}
+{"id": "wild-22", "findings": []}
+{"id": "wild-23", "findings": [{"rule": "R1", "line": 14}, {"rule": "R7", "line": 15}]}

@@ -1,0 +1,650 @@
+You are running a code review skill. Follow these rules exactly.
+
+# React team review
+
+Review the component the user gives you against exactly these 8 rules. Report only these rules. Do not comment on style, naming or anything else.
+
+## Rules
+
+- **R1 missing-key**: an element returned from `.map()` in JSX has no `key` prop.
+- **R2 index-key**: a `.map()` callback uses its index argument as the `key`.
+- **R3 effect-missing-dep**: a `useEffect` reads a prop or state variable that is not listed in its dependency array.
+- **R4 state-mutation**: state is mutated in place (`push`, `splice`, direct assignment to a property) and then passed to its setter.
+- **R5 raw-fetch**: a component calls `fetch(` directly. Team rule: all requests go through the `useApi` hook.
+- **R6 hardcoded-text**: user-facing text is written as a literal inside JSX (a text child or a `placeholder`/`title` attribute). Team rule: use `t('key')`. Class names, test ids and keys are not user-facing.
+- **R7 hex-color**: a hex color literal (like `'#ff5a5f'`) appears in a style. Team rule: use `theme.colors.*` tokens.
+- **R8 async-effect**: an `async` function is passed directly to `useEffect`.
+
+## Output
+
+Return only JSON, no prose, in this shape, sorted by line. Each finding names the rule and the first line where it occurs. Report each rule at most once per component. If nothing breaks a rule, return `{"findings": []}`.
+
+```json
+{"findings": [{"rule": "R5", "line": 14}, {"rule": "R6", "line": 31}]}
+```
+
+The code is given with line numbers in the form `12| code`.
+
+Review each component below independently. Do not read any files and do not use any tools; answer only from the code shown.
+Return ONLY JSON lines, one per component, in this exact form and nothing else:
+{"id": "<component id>", "findings": [{"rule": "R5", "line": 14}]}
+
+=== COMPONENT test-145 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Lesson = { id: string; teacher: string; level: string; room: number };
+7| 
+8| export function ArchivedLessonList({ filter, onSelect }: { filter: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [lessons, setLessons] = useState<Lesson[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/lessons?filter=${filter}`)
+15|       .then((res) => res.json())
+16|       .then(setLessons);
+17|   }, [filter]);
+18| 
+19|   useEffect(() => {
+20|     const report = async () => {
+21|       await analytics.track('lessons_viewed', { filter, selected });
+22|     };
+23|     report();
+24|   }, [filter, selected]);
+25| 
+26|   const addLesson = (item: Lesson) => {
+27|     setLessons((prev) => [item, ...prev]);
+28|   };
+29| 
+30|   return (
+31|     <section className="lessons-panel" data-testid="lessons-panel">
+32|       <h2>{t('lessons.title')}</h2>
+33|       <p style={{ color: theme.colors.muted }}>
+34|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+35|       </p>
+36|       <ul>
+37|         {lessons.map((l) => (
+38|           <li onClick={() => onSelect(l.id)}>
+39|             {l.teacher} . {l.level}
+40|           </li>
+41|         ))}
+42|       </ul>
+43|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+44|     </section>
+45|   );
+46| }
+
+=== COMPONENT test-146 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Lesson = { id: string; teacher: string; level: string; room: number };
+7| 
+8| export function LessonList({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [lessons, setLessons] = useState<Lesson[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/lessons?query=${query}`)
+15|       .then((res) => res.json())
+16|       .then(setLessons);
+17|   }, [query]);
+18| 
+19|   useEffect(async () => {
+20|     await analytics.track('lessons_viewed', { query, selected });
+21|   }, [query, selected]);
+22| 
+23|   const addLesson = (item: Lesson) => {
+24|     setLessons((prev) => [item, ...prev]);
+25|   };
+26| 
+27|   return (
+28|     <section className="lessons-panel" data-testid="lessons-panel">
+29|       <h2>{t('lessons.title')}</h2>
+30|       <p style={{ color: theme.colors.primary }}>
+31|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+32|       </p>
+33|       <ul>
+34|         {lessons.map((l) => (
+35|           <li onClick={() => onSelect(l.id)}>
+36|             {l.teacher} . {l.level}
+37|           </li>
+38|         ))}
+39|       </ul>
+40|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+41|     </section>
+42|   );
+43| }
+
+=== COMPONENT test-147 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Lesson = { id: string; teacher: string; level: string; room: number };
+7| 
+8| export function TeamLessonPanel({ filter, onSelect }: { filter: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [lessons, setLessons] = useState<Lesson[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/lessons?filter=${filter}`)
+15|       .then((res) => res.json())
+16|       .then(setLessons);
+17|   }, [filter]);
+18| 
+19|   useEffect(() => {
+20|     const report = async () => {
+21|       await analytics.track('lessons_viewed', { filter, selected });
+22|     };
+23|     report();
+24|   }, [filter, selected]);
+25| 
+26|   const addLesson = (item: Lesson) => {
+27|     setLessons([...lessons, item]);
+28|   };
+29| 
+30|   return (
+31|     <section className="lessons-panel" data-testid="lessons-panel">
+32|       <h2>Recent lessons</h2>
+33|       <p style={{ color: '#333333' }}>
+34|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+35|       </p>
+36|       <ul>
+37|         {lessons.map((l) => (
+38|           <li key={l.id} data-pos={0} onClick={() => onSelect(l.id)}>
+39|             {l.teacher} . {l.level}
+40|           </li>
+41|         ))}
+42|       </ul>
+43|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+44|     </section>
+45|   );
+46| }
+
+=== COMPONENT test-148 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function ArchivedLessonPanel({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?teamId=${teamId}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(async () => {
+16|     const count = await Promise.resolve(lessons.length);
+17|     document.title = `${teamId}: ${selected ?? count}`;
+18|   }, [teamId, selected, lessons.length]);
+19| 
+20|   const addLesson = (item: Lesson) => {
+21|     lessons.unshift(item);
+22|     setLessons(lessons);
+23|   };
+24| 
+25|   return (
+26|     <section className="lessons-panel" data-testid="lessons-panel">
+27|       <h2>{t('lessons.title')}</h2>
+28|       <p style={{ color: '#333333' }}>
+29|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+30|       </p>
+31|       <ul>
+32|         {lessons.map((l) => (
+33|           <li key={l.id} data-pos={0} onClick={() => onSelect(l.id)}>
+34|             {l.teacher} . {l.level}
+35|           </li>
+36|         ))}
+37|       </ul>
+38|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+39|     </section>
+40|   );
+41| }
+
+=== COMPONENT test-149 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function LessonList({ filter, onSelect }: { filter: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?filter=${filter}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('lessons_viewed', { filter, selected });
+18|     };
+19|     report();
+20|   }, []);
+21| 
+22|   const addLesson = (item: Lesson) => {
+23|     setLessons([...lessons, item]);
+24|   };
+25| 
+26|   return (
+27|     <section className="lessons-panel" data-testid="lessons-panel">
+28|       <h2>{t('lessons.title')}</h2>
+29|       <p style={{ color: theme.colors.muted }}>
+30|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+31|       </p>
+32|       <ul>
+33|         {lessons.map((l) => (
+34|           <li onClick={() => onSelect(l.id)}>
+35|             {l.teacher} . {l.level}
+36|           </li>
+37|         ))}
+38|       </ul>
+39|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+40|     </section>
+41|   );
+42| }
+
+=== COMPONENT wild-0 ===
+1| import { useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| 
+4| export function SearchBox({ onSearch }: { onSearch: (q: string) => void }) {
+5|   const { t } = useTranslation();
+6|   const [q, setQ] = useState('');
+7|   return (
+8|     <form onSubmit={(e) => { e.preventDefault(); onSearch(q); }}>
+9|       <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search everything" />
+10|       <button type="submit">{t('search.go')}</button>
+11|     </form>
+12|   );
+13| }
+
+=== COMPONENT wild-1 ===
+1| import { useEffect, useState } from 'react';
+2| 
+3| export function useClock(intervalMs: number) {
+4|   const [now, setNow] = useState(Date.now());
+5|   useEffect(() => {
+6|     const id = setInterval(() => setNow(Date.now()), intervalMs);
+7|     return () => clearInterval(id);
+8|   }, []);
+9|   return now;
+10| }
+
+=== COMPONENT wild-2 ===
+1| import { useApi } from '../hooks/useApi';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| 
+5| export function Tags({ postId }: { postId: string }) {
+6|   const { t } = useTranslation();
+7|   const { data: tags = [] } = useApi<string[]>(`/api/posts/${postId}/tags`);
+8|   return (
+9|     <div className="tags">
+10|       {tags.map((tag) => (
+11|         <span key={tag} style={{ background: theme.colors.surface }}>{tag}</span>
+12|       ))}
+13|       {tags.length === 0 && <em>{t('tags.none')}</em>}
+14|     </div>
+15|   );
+16| }
+
+=== COMPONENT wild-3 ===
+1| import { useEffect, useState } from 'react';
+2| 
+3| export function Weather({ city }: { city: string }) {
+4|   const [temp, setTemp] = useState<number | null>(null);
+5|   useEffect(async () => {
+6|     const res = await fetch(`https://api.weather.dev/${city}`);
+7|     setTemp((await res.json()).temp);
+8|   }, [city]);
+9|   return <span style={{ color: '#ff9800' }}>{temp}</span>;
+10| }
+
+=== COMPONENT wild-4 ===
+1| import { useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| 
+4| export function Cart() {
+5|   const { t } = useTranslation();
+6|   const [items, setItems] = useState<{ sku: string; qty: number }[]>([]);
+7|   const bump = (sku: string) => {
+8|     const found = items.find((i) => i.sku === sku);
+9|     if (found) found.qty += 1;
+10|     setItems(items);
+11|   };
+12|   return (
+13|     <ul>
+14|       {items.map((it, idx) => <li key={idx} onClick={() => bump(it.sku)}>{it.sku} {it.qty}</li>)}
+15|       <li>{t('cart.total', { n: items.length })}</li>
+16|     </ul>
+17|   );
+18| }
+
+=== COMPONENT wild-5 ===
+1| import { useTranslation } from '../i18n';
+2| 
+3| export function Footer() {
+4|   const { t } = useTranslation();
+5|   return (
+6|     <footer className="site-footer" data-testid="footer">
+7|       <a href="/privacy">{t('footer.privacy')}</a>
+8|       <a href="/terms">{t('footer.terms')}</a>
+9|     </footer>
+10|   );
+11| }
+
+=== COMPONENT wild-6 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| 
+4| export function Notifications({ userId }: { userId: string }) {
+5|   const { data = [] } = useApi<{ id: string; text: string }[]>(`/api/users/${userId}/notifications`);
+6|   const [unread, setUnread] = useState(0);
+7|   useEffect(() => {
+8|     setUnread(data.length);
+9|   }, [data.length]);
+10|   return (
+11|     <div>
+12|       <h3>Notifications ({unread})</h3>
+13|       {data.map((n) => <p>{n.text}</p>)}
+14|     </div>
+15|   );
+16| }
+
+=== COMPONENT wild-7 ===
+1| import { theme } from '../theme';
+2| 
+3| export function Badge({ level }: { level: 'low' | 'high' }) {
+4|   const color = level === 'high' ? theme.colors.danger : theme.colors.muted;
+5|   return <span className={`badge badge-${level}`} style={{ borderColor: color }} />;
+6| }
+
+=== COMPONENT wild-8 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| 
+4| export function Countdown({ target }: { target: number }) {
+5|   const { t } = useTranslation();
+6|   const [left, setLeft] = useState(target - Date.now());
+7|   useEffect(() => {
+8|     const id = setTimeout(() => setLeft(target - Date.now()), 1000);
+9|     return () => clearTimeout(id);
+10|   }, [left, target]);
+11|   return <time title={t('countdown.hint')}>{Math.max(0, Math.round(left / 1000))}</time>;
+12| }
+
+=== COMPONENT wild-9 ===
+1| import { useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| 
+5| export function Stepper({ steps }: { steps: string[] }) {
+6|   const { t } = useTranslation();
+7|   const [done, setDone] = useState<boolean[]>(steps.map(() => false));
+8|   const toggle = (i: number) => {
+9|     done[i] = !done[i];
+10|     setDone(done);
+11|   };
+12|   return (
+13|     <ol>
+14|       {steps.map((s, i) => (
+15|         <li key={s} onClick={() => toggle(i)} style={{ color: done[i] ? theme.colors.muted : theme.colors.text }}>
+16|           {t(s)}
+17|         </li>
+18|       ))}
+19|     </ol>
+20|   );
+21| }
+
+=== COMPONENT wild-10 ===
+1| import { useEffect } from 'react';
+2| 
+3| export function PageTitle({ title, suffix }: { title: string; suffix: string }) {
+4|   useEffect(() => {
+5|     document.title = `${title} | ${suffix}`;
+6|   }, [title]);
+7|   return null;
+8| }
+
+=== COMPONENT wild-11 ===
+1| import { useTranslation } from '../i18n';
+2| 
+3| export function ErrorBanner({ message, onRetry }: { message: string; onRetry: () => void }) {
+4|   const { t } = useTranslation();
+5|   return (
+6|     <div role="alert" style={{ background: '#fdecea', padding: 12 }}>
+7|       <strong>{t('errors.title')}</strong> {message}
+8|       <button onClick={onRetry}>Try again</button>
+9|     </div>
+10|   );
+11| }
+
+=== COMPONENT wild-12 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| 
+5| export function Followers({ handle }: { handle: string }) {
+6|   const { t } = useTranslation();
+7|   const { data: followers = [], refetch } = useApi<{ id: string; name: string }[]>(`/api/u/${handle}/followers`);
+8|   useEffect(() => {
+9|     const id = setInterval(refetch, 30000);
+10|     return () => clearInterval(id);
+11|   }, [refetch]);
+12|   return (
+13|     <section>
+14|       <h4>{t('followers.title', { n: followers.length })}</h4>
+15|       {followers.map((f) => <a key={f.id} href={`/u/${f.id}`}>{f.name}</a>)}
+16|     </section>
+17|   );
+18| }
+
+=== COMPONENT wild-13 ===
+1| import { useState } from 'react';
+2| 
+3| export function UploadButton({ endpoint }: { endpoint: string }) {
+4|   const [busy, setBusy] = useState(false);
+5|   const upload = async (file: File) => {
+6|     setBusy(true);
+7|     await fetch(endpoint, { method: 'POST', body: file });
+8|     setBusy(false);
+9|   };
+10|   return (
+11|     <label className="upload">
+12|       <input type="file" hidden onChange={(e) => e.target.files && upload(e.target.files[0])} />
+13|       {busy ? 'Uploading...' : 'Upload file'}
+14|     </label>
+15|   );
+16| }
+
+=== COMPONENT wild-14 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { theme } from '../theme';
+4| 
+5| export function Leaderboard({ season }: { season: number }) {
+6|   const { data: rows = [] } = useApi<{ id: string; score: number }[]>(`/api/seasons/${season}/top`);
+7|   const [top, setTop] = useState(rows);
+8|   useEffect(async () => {
+9|     const sorted = await Promise.resolve([...rows].sort((a, b) => b.score - a.score));
+10|     setTop(sorted);
+11|   }, [rows]);
+12|   return (
+13|     <table style={{ borderColor: theme.colors.surface }}>
+14|       <tbody>
+15|         {top.map((r, i) => (
+16|           <tr key={r.id}><td>{i + 1}</td><td>{r.score}</td></tr>
+17|         ))}
+18|       </tbody>
+19|     </table>
+20|   );
+21| }
+
+=== COMPONENT wild-15 ===
+1| import { useTranslation } from '../i18n';
+2| import { theme } from '../theme';
+3| 
+4| export function Avatar({ name, url }: { name: string; url?: string }) {
+5|   const { t } = useTranslation();
+6|   return url
+7|     ? <img src={url} alt={name} className="avatar" />
+8|     : <div className="avatar" title={t('avatar.fallback')} style={{ background: theme.colors.accent }}>{name[0]}</div>;
+9| }
+
+=== COMPONENT wild-16 ===
+1| import { useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| 
+4| export function TodoInput({ onAdd }: { onAdd: (text: string) => void }) {
+5|   const { t } = useTranslation();
+6|   const [text, setText] = useState('');
+7|   const [history, setHistory] = useState<string[]>([]);
+8|   const submit = () => {
+9|     history.unshift(text);
+10|     setHistory(history);
+11|     onAdd(text);
+12|     setText('');
+13|   };
+14|   return (
+15|     <div>
+16|       <input value={text} onChange={(e) => setText(e.target.value)} placeholder={t('todo.placeholder')} />
+17|       <button onClick={submit}>{t('todo.add')}</button>
+18|       {history.map((h) => <small key={h}>{h}</small>)}
+19|     </div>
+20|   );
+21| }
+
+=== COMPONENT wild-17 ===
+1| import { useEffect, useState } from 'react';
+2| 
+3| export function Presence({ roomId, socket }: { roomId: string; socket: WebSocket }) {
+4|   const [count, setCount] = useState(0);
+5|   useEffect(() => {
+6|     socket.send(JSON.stringify({ join: roomId }));
+7|     socket.onmessage = (e) => setCount(JSON.parse(e.data).count);
+8|   }, [roomId, socket]);
+9|   return <span className="presence">{count}</span>;
+10| }
+
+=== COMPONENT wild-18 ===
+1| import { useApi } from '../hooks/useApi';
+2| import { useTranslation } from '../i18n';
+3| 
+4| export function Invoices({ clientId }: { clientId: string }) {
+5|   const { t } = useTranslation();
+6|   const { data = [] } = useApi<{ id: string; amount: number }[]>(`/api/clients/${clientId}/invoices`);
+7|   return (
+8|     <dl>
+9|       {data.map((inv, index) => (
+10|         <div key={index}>
+11|           <dt>{inv.id}</dt>
+12|           <dd style={{ color: inv.amount < 0 ? '#d32f2f' : '#2e7d32' }}>{inv.amount}</dd>
+13|         </div>
+14|       ))}
+15|       <dt>{t('invoices.total')}</dt>
+16|     </dl>
+17|   );
+18| }
+
+=== COMPONENT wild-19 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| 
+4| export function Health({ service }: { service: string }) {
+5|   const { t } = useTranslation();
+6|   const [ok, setOk] = useState<boolean | null>(null);
+7|   useEffect(() => {
+8|     const check = async () => {
+9|       const res = await fetch(`/health/${service}`);
+10|       setOk(res.ok);
+11|     };
+12|     check();
+13|   }, [service]);
+14|   return <span>{ok === null ? t('health.checking') : ok ? t('health.up') : t('health.down')}</span>;
+15| }
+
+=== COMPONENT wild-20 ===
+1| import { useState } from 'react';
+2| import { theme } from '../theme';
+3| 
+4| export function Tabs({ tabs }: { tabs: { id: string; label: string }[] }) {
+5|   const [active, setActive] = useState(tabs[0]?.id);
+6|   return (
+7|     <nav>
+8|       {tabs.map((tab) => (
+9|         <button key={tab.id} onClick={() => setActive(tab.id)}
+10|           style={{ borderBottomColor: active === tab.id ? theme.colors.primary : 'transparent' }}>
+11|           {tab.label}
+12|         </button>
+13|       ))}
+14|     </nav>
+15|   );
+16| }
+
+=== COMPONENT wild-21 ===
+1| import { useEffect, useState } from 'react';
+2| 
+3| export function Draft({ docId, autosave }: { docId: string; autosave: boolean }) {
+4|   const [text, setText] = useState('');
+5|   useEffect(() => {
+6|     if (!autosave) return;
+7|     localStorage.setItem(`draft-${docId}`, text);
+8|   }, [docId]);
+9|   return (
+10|     <textarea value={text} onChange={(e) => setText(e.target.value)}
+11|       placeholder="Start writing..." />
+12|   );
+13| }
+
+=== COMPONENT wild-22 ===
+1| import { useTranslation } from '../i18n';
+2| import { theme } from '../theme';
+3| 
+4| export function Pricing({ plans }: { plans: { id: string; name: string; price: number }[] }) {
+5|   const { t } = useTranslation();
+6|   return (
+7|     <div className="pricing">
+8|       {plans.map((p) => (
+9|         <article key={p.id} style={{ borderColor: theme.colors.primary }}>
+10|           <h3>{p.name}</h3>
+11|           <p>{t('pricing.perMonth', { price: p.price })}</p>
+12|         </article>
+13|       ))}
+14|     </div>
+15|   );
+16| }
+
+=== COMPONENT wild-23 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| 
+5| export function Gallery({ albumId }: { albumId: string }) {
+6|   const { data: photos = [] } = useApi<{ url: string }[]>(`/api/albums/${albumId}`);
+7|   const { t } = useTranslation();
+8|   const [idx, setIdx] = useState(0);
+9|   useEffect(() => {
+10|     setIdx(0);
+11|   }, [albumId]);
+12|   return (
+13|     <div>
+14|       {photos.map((ph) => <img src={ph.url} alt="" />)}
+15|       <button onClick={() => setIdx(idx + 1)} style={{ color: '#fff' }}>{t('gallery.next')}</button>
+16|     </div>
+17|   );
+18| }
+

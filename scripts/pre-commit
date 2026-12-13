@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# The graduated skill in daily use: no Claude in the loop.
+# Install: cp scripts/pre-commit /path/to/your/repo/.git/hooks/pre-commit && chmod +x it
+# Needs the tuned model running:  mlx_lm.server --model <base> --adapter-path <lab>/adapters --port 8080
+# Escalation: set REVIEW_ESCALATE=1 to send files the specialist can't parse to Claude.
+LAB="${REVIEW_LAB:-$HOME/repos/skill-graduation-lab}"
+URL="${REVIEW_URL:-http://127.0.0.1:8080}"
+curl -s "$URL/v1/models" > /dev/null || { echo "react-team-review: local model not running, skipped"; exit 0; }
+
+status=0
+for f in $(git diff --cached --name-only --diff-filter=ACM | grep -E '\.tsx$'); do
+  out=$(git show ":$f" | python3 "$LAB/scripts/review_file.py" --url "$URL") || true
+  if [ -n "$out" ] && [ "$out" != "OK" ]; then
+    echo "$f"; echo "$out"; status=1
+  fi
+done
+[ $status -eq 1 ] && echo "react-team-review: fix the findings above or commit with --no-verify"
+exit $status

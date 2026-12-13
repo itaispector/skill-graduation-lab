@@ -1,0 +1,1303 @@
+You are running a code review skill. Follow these rules exactly.
+
+# React team review
+
+Review the component the user gives you against exactly these 8 rules. Report only these rules. Do not comment on style, naming or anything else.
+
+## Rules
+
+- **R1 missing-key**: an element returned from `.map()` in JSX has no `key` prop.
+- **R2 index-key**: a `.map()` callback uses its index argument as the `key`.
+- **R3 effect-missing-dep**: a `useEffect` reads a prop or state variable that is not listed in its dependency array.
+- **R4 state-mutation**: state is mutated in place (`push`, `splice`, direct assignment to a property) and then passed to its setter.
+- **R5 raw-fetch**: a component calls `fetch(` directly. Team rule: all requests go through the `useApi` hook.
+- **R6 hardcoded-text**: user-facing text is written as a literal inside JSX (a text child or a `placeholder`/`title` attribute). Team rule: use `t('key')`. Class names, test ids and keys are not user-facing.
+- **R7 hex-color**: a hex color literal (like `'#ff5a5f'`) appears in a style. Team rule: use `theme.colors.*` tokens.
+- **R8 async-effect**: an `async` function is passed directly to `useEffect`.
+
+## Output
+
+Return only JSON, no prose, in this shape, sorted by line. Each finding names the rule and the first line where it occurs. Report each rule at most once per component. If nothing breaks a rule, return `{"findings": []}`.
+
+```json
+{"findings": [{"rule": "R5", "line": 14}, {"rule": "R6", "line": 31}]}
+```
+
+The code is given with line numbers in the form `12| code`.
+
+Review each component below independently. Do not read any files and do not use any tools; answer only from the code shown.
+Return ONLY JSON lines, one per component, in this exact form and nothing else:
+{"id": "<component id>", "findings": [{"rule": "R5", "line": 14}]}
+
+=== COMPONENT test-87 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Alert = { id: string; severity: string; source: string; firedAt: number };
+7| 
+8| export function TeamAlertTable({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [alerts, setAlerts] = useState<Alert[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/alerts?page=${page}`)
+15|       .then((res) => res.json())
+16|       .then(setAlerts);
+17|   }, [page]);
+18| 
+19|   useEffect(() => {
+20|     const report = async () => {
+21|       await analytics.track('alerts_viewed', { page, selected });
+22|     };
+23|     report();
+24|   }, [page, selected]);
+25| 
+26|   const addAlert = (item: Alert) => {
+27|     setAlerts([...alerts, item]);
+28|   };
+29| 
+30|   return (
+31|     <section className="alerts-panel" data-testid="alerts-panel">
+32|       <h2>Your alerts</h2>
+33|       <p style={{ color: theme.colors.accent }}>
+34|         {alerts.length === 0 ? t('alerts.empty') : t('alerts.count', { n: alerts.length })}
+35|       </p>
+36|       <ul>
+37|         {alerts.map((a) => (
+38|           <li onClick={() => onSelect(a.id)}>
+39|             {a.severity} . {a.source}
+40|           </li>
+41|         ))}
+42|       </ul>
+43|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+44|     </section>
+45|   );
+46| }
+
+=== COMPONENT test-88 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Booking = { id: string; guest: string; checkIn: string; nights: number };
+7| 
+8| export function BookingBoard({ status, onSelect }: { status: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [bookings, setBookings] = useState<Booking[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/bookings?status=${status}`)
+15|       .then((res) => res.json())
+16|       .then(setBookings);
+17|   }, [status]);
+18| 
+19|   useEffect(async () => {
+20|     const count = await Promise.resolve(bookings.length);
+21|     document.title = `${status}: ${selected ?? count}`;
+22|   }, [status, selected, bookings.length]);
+23| 
+24|   const addBooking = (item: Booking) => {
+25|     bookings.push(item);
+26|     setBookings(bookings);
+27|   };
+28| 
+29|   return (
+30|     <section className="bookings-panel" data-testid="bookings-panel">
+31|       <h2>Your bookings</h2>
+32|       <p style={{ color: theme.colors.danger }}>
+33|         {bookings.length === 0 ? t('bookings.empty') : t('bookings.count', { n: bookings.length })}
+34|       </p>
+35|       <ul>
+36|         {bookings.map((b, i) => (
+37|           <li key={i} onClick={() => onSelect(b.id)}>
+38|             {b.guest} . {b.checkIn}
+39|           </li>
+40|         ))}
+41|       </ul>
+42|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+43|     </section>
+44|   );
+45| }
+
+=== COMPONENT test-89 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+8| 
+9| export function ArchivedShipmentBoard({ filter, onSelect }: { filter: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Shipment[]>(`/api/shipments?filter=${filter}`);
+13|   const [shipments, setShipments] = useState<Shipment[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${filter}: ${selected ?? shipments.length}`;
+17|   }, [filter, selected, shipments.length]);
+18| 
+19|   const addShipment = (item: Shipment) => {
+20|     setShipments((prev) => [item, ...prev]);
+21|   };
+22| 
+23|   return (
+24|     <section className="shipments-panel" data-testid="shipments-panel">
+25|       <h2>{t('shipments.title')}</h2>
+26|       <p style={{ color: '#f4b400' }}>
+27|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+28|       </p>
+29|       <ul>
+30|         {shipments.map((s, i) => (
+31|           <li key={i} onClick={() => onSelect(s.id)}>
+32|             {s.carrier} . {s.eta}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-90 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function TeamLessonTable({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?page=${page}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('lessons_viewed', { page, selected });
+18|     };
+19|     report();
+20|   }, [page, selected]);
+21| 
+22|   const addLesson = (item: Lesson) => {
+23|     setLessons([...lessons, item]);
+24|   };
+25| 
+26|   return (
+27|     <section className="lessons-panel" data-testid="lessons-panel">
+28|       <h2>{t('lessons.title')}</h2>
+29|       <p style={{ color: theme.colors.danger }}>
+30|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+31|       </p>
+32|       <ul>
+33|         {lessons.map((l) => (
+34|           <li onClick={() => onSelect(l.id)}>
+35|             {l.teacher} . {l.level}
+36|           </li>
+37|         ))}
+38|       </ul>
+39|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+40|     </section>
+41|   );
+42| }
+
+=== COMPONENT test-91 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+7| 
+8| export function RecentShipmentPanel({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [shipments, setShipments] = useState<Shipment[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/shipments?teamId=${teamId}`)
+15|       .then((res) => res.json())
+16|       .then(setShipments);
+17|   }, [teamId]);
+18| 
+19|   useEffect(async () => {
+20|     const count = await Promise.resolve(shipments.length);
+21|     document.title = `${teamId}: ${selected ?? count}`;
+22|   }, [teamId, selected, shipments.length]);
+23| 
+24|   const addShipment = (item: Shipment) => {
+25|     setShipments([...shipments, item]);
+26|   };
+27| 
+28|   return (
+29|     <section className="shipments-panel" data-testid="shipments-panel">
+30|       <h2>Recent shipments</h2>
+31|       <p style={{ color: theme.colors.text }}>
+32|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+33|       </p>
+34|       <ul>
+35|         {shipments.map((s, i) => (
+36|           <li key={i} onClick={() => onSelect(s.id)}>
+37|             {s.carrier} . {s.eta}
+38|           </li>
+39|         ))}
+40|       </ul>
+41|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+42|     </section>
+43|   );
+44| }
+
+=== COMPONENT test-92 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Booking = { id: string; guest: string; checkIn: string; nights: number };
+7| 
+8| export function BookingPanel({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [bookings, setBookings] = useState<Booking[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/bookings?query=${query}`)
+15|       .then((res) => res.json())
+16|       .then(setBookings);
+17|   }, [query]);
+18| 
+19|   useEffect(() => {
+20|     const report = async () => {
+21|       await analytics.track('bookings_viewed', { query, selected });
+22|     };
+23|     report();
+24|   }, []);
+25| 
+26|   const addBooking = (item: Booking) => {
+27|     setBookings((prev) => [item, ...prev]);
+28|   };
+29| 
+30|   return (
+31|     <section className="bookings-panel" data-testid="bookings-panel">
+32|       <h2>{t('bookings.title')}</h2>
+33|       <p style={{ color: theme.colors.text }}>
+34|         {bookings.length === 0 ? t('bookings.empty') : t('bookings.count', { n: bookings.length })}
+35|       </p>
+36|       <ul>
+37|         {bookings.map((b, i) => (
+38|           <li key={i} onClick={() => onSelect(b.id)}>
+39|             {b.guest} . {b.checkIn}
+40|           </li>
+41|         ))}
+42|       </ul>
+43|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+44|     </section>
+45|   );
+46| }
+
+=== COMPONENT test-93 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function TeamLessonBoard({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?teamId=${teamId}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('lessons_viewed', { teamId, selected });
+18|     };
+19|     report();
+20|   }, [teamId, selected]);
+21| 
+22|   const addLesson = (item: Lesson) => {
+23|     setLessons((prev) => [item, ...prev]);
+24|   };
+25| 
+26|   return (
+27|     <section className="lessons-panel" data-testid="lessons-panel">
+28|       <h2>{t('lessons.title')}</h2>
+29|       <p style={{ color: '#1a73e8' }}>
+30|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+31|       </p>
+32|       <ul>
+33|         {lessons.map((l) => (
+34|           <li key={l.id} data-pos={0} onClick={() => onSelect(l.id)}>
+35|             {l.teacher} . {l.level}
+36|           </li>
+37|         ))}
+38|       </ul>
+39|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+40|     </section>
+41|   );
+42| }
+
+=== COMPONENT test-94 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Lesson = { id: string; teacher: string; level: string; room: number };
+7| 
+8| export function TeamLessonBoard({ status, onSelect }: { status: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [lessons, setLessons] = useState<Lesson[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/lessons?status=${status}`)
+15|       .then((res) => res.json())
+16|       .then(setLessons);
+17|   }, [status]);
+18| 
+19|   useEffect(async () => {
+20|     await analytics.track('lessons_viewed', { status, selected });
+21|   }, []);
+22| 
+23|   const addLesson = (item: Lesson) => {
+24|     setLessons((prev) => [item, ...prev]);
+25|   };
+26| 
+27|   return (
+28|     <section className="lessons-panel" data-testid="lessons-panel">
+29|       <h2>{t('lessons.title')}</h2>
+30|       <p style={{ color: theme.colors.accent }}>
+31|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+32|       </p>
+33|       <ul>
+34|         {lessons.map((l, i) => (
+35|           <li key={i} onClick={() => onSelect(l.id)}>
+36|             {l.teacher} . {l.level}
+37|           </li>
+38|         ))}
+39|       </ul>
+40|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+41|     </section>
+42|   );
+43| }
+
+=== COMPONENT test-95 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Lesson = { id: string; teacher: string; level: string; room: number };
+7| 
+8| export function LessonFeed({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [lessons, setLessons] = useState<Lesson[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/lessons?page=${page}`)
+15|       .then((res) => res.json())
+16|       .then(setLessons);
+17|   }, [page]);
+18| 
+19|   useEffect(() => {
+20|     document.title = `${page}: ${selected ?? lessons.length}`;
+21|   }, []);
+22| 
+23|   const addLesson = (item: Lesson) => {
+24|     lessons.push(item);
+25|     setLessons(lessons);
+26|   };
+27| 
+28|   return (
+29|     <section className="lessons-panel" data-testid="lessons-panel">
+30|       <h2>{t('lessons.title')}</h2>
+31|       <p style={{ color: '#0f9d58' }}>
+32|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+33|       </p>
+34|       <ul>
+35|         {lessons.map((l, i) => (
+36|           <li key={i} onClick={() => onSelect(l.id)}>
+37|             {l.teacher} . {l.level}
+38|           </li>
+39|         ))}
+40|       </ul>
+41|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+42|     </section>
+43|   );
+44| }
+
+=== COMPONENT test-96 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function PinnedLessonBoard({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?query=${query}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(async () => {
+16|     const count = await Promise.resolve(lessons.length);
+17|     document.title = `${query}: ${selected ?? count}`;
+18|   }, []);
+19| 
+20|   const addLesson = (item: Lesson) => {
+21|     setLessons((prev) => [item, ...prev]);
+22|   };
+23| 
+24|   return (
+25|     <section className="lessons-panel" data-testid="lessons-panel">
+26|       <h2>{t('lessons.title')}</h2>
+27|       <p style={{ color: theme.colors.muted }}>
+28|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+29|       </p>
+30|       <ul>
+31|         {lessons.map((l) => (
+32|           <li key={l.id} data-pos={0} onClick={() => onSelect(l.id)}>
+33|             {l.teacher} . {l.level}
+34|           </li>
+35|         ))}
+36|       </ul>
+37|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+38|     </section>
+39|   );
+40| }
+
+=== COMPONENT test-97 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Alert = { id: string; severity: string; source: string; firedAt: number };
+8| 
+9| export function PinnedAlertTable({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Alert[]>(`/api/alerts?teamId=${teamId}`);
+13|   const [alerts, setAlerts] = useState<Alert[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${teamId}: ${selected ?? alerts.length}`;
+17|   }, [teamId, selected, alerts.length]);
+18| 
+19|   const addAlert = (item: Alert) => {
+20|     alerts.push(item);
+21|     setAlerts(alerts);
+22|   };
+23| 
+24|   return (
+25|     <section className="alerts-panel" data-testid="alerts-panel">
+26|       <h2>Recent alerts</h2>
+27|       <p style={{ color: '#999999' }}>
+28|         {alerts.length === 0 ? t('alerts.empty') : t('alerts.count', { n: alerts.length })}
+29|       </p>
+30|       <ul>
+31|         {alerts.map((a, i) => (
+32|           <li key={i} onClick={() => onSelect(a.id)}>
+33|             {a.severity} . {a.source}
+34|           </li>
+35|         ))}
+36|       </ul>
+37|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+38|     </section>
+39|   );
+40| }
+
+=== COMPONENT test-98 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Alert = { id: string; severity: string; source: string; firedAt: number };
+8| 
+9| export function ArchivedAlertTable({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Alert[]>(`/api/alerts?query=${query}`);
+13|   const [alerts, setAlerts] = useState<Alert[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${query}: ${selected ?? alerts.length}`;
+17|   }, [query, selected, alerts.length]);
+18| 
+19|   const addAlert = (item: Alert) => {
+20|     setAlerts((prev) => [item, ...prev]);
+21|   };
+22| 
+23|   return (
+24|     <section className="alerts-panel" data-testid="alerts-panel">
+25|       <h2>{t('alerts.title')}</h2>
+26|       <p style={{ color: theme.colors.primary }}>
+27|         {alerts.length === 0 ? t('alerts.empty') : t('alerts.count', { n: alerts.length })}
+28|       </p>
+29|       <ul>
+30|         {alerts.map((a) => (
+31|           <li key={a.id} data-pos={0} onClick={() => onSelect(a.id)}>
+32|             {a.severity} . {a.source}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-99 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function TeamLessonTable({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?query=${query}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${query}: ${selected ?? lessons.length}`;
+17|   }, []);
+18| 
+19|   const addLesson = (item: Lesson) => {
+20|     lessons.unshift(item);
+21|     setLessons(lessons);
+22|   };
+23| 
+24|   return (
+25|     <section className="lessons-panel" data-testid="lessons-panel">
+26|       <h2>{t('lessons.title')}</h2>
+27|       <p style={{ color: theme.colors.primary }}>
+28|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+29|       </p>
+30|       <ul>
+31|         {lessons.map((l) => (
+32|           <li key={l.id} data-pos={0} onClick={() => onSelect(l.id)}>
+33|             {l.teacher} . {l.level}
+34|           </li>
+35|         ))}
+36|       </ul>
+37|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+38|     </section>
+39|   );
+40| }
+
+=== COMPONENT test-100 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Booking = { id: string; guest: string; checkIn: string; nights: number };
+8| 
+9| export function BookingBoard({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Booking[]>(`/api/bookings?query=${query}`);
+13|   const [bookings, setBookings] = useState<Booking[]>(loaded);
+14| 
+15|   useEffect(async () => {
+16|     await analytics.track('bookings_viewed', { query, selected });
+17|   }, []);
+18| 
+19|   const addBooking = (item: Booking) => {
+20|     setBookings([...bookings, item]);
+21|   };
+22| 
+23|   return (
+24|     <section className="bookings-panel" data-testid="bookings-panel">
+25|       <h2>{t('bookings.title')}</h2>
+26|       <p style={{ color: theme.colors.surface }}>
+27|         {bookings.length === 0 ? t('bookings.empty') : t('bookings.count', { n: bookings.length })}
+28|       </p>
+29|       <ul>
+30|         {bookings.map((b) => (
+31|           <li key={b.id} data-pos={0} onClick={() => onSelect(b.id)}>
+32|             {b.guest} . {b.checkIn}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-101 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Alert = { id: string; severity: string; source: string; firedAt: number };
+7| 
+8| export function ArchivedAlertFeed({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [alerts, setAlerts] = useState<Alert[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/alerts?query=${query}`)
+15|       .then((res) => res.json())
+16|       .then(setAlerts);
+17|   }, [query]);
+18| 
+19|   useEffect(() => {
+20|     document.title = `${query}: ${selected ?? alerts.length}`;
+21|   }, [query, selected, alerts.length]);
+22| 
+23|   const addAlert = (item: Alert) => {
+24|     setAlerts((prev) => [item, ...prev]);
+25|   };
+26| 
+27|   return (
+28|     <section className="alerts-panel" data-testid="alerts-panel">
+29|       <h2>Pending alerts</h2>
+30|       <p style={{ color: '#333333' }}>
+31|         {alerts.length === 0 ? t('alerts.empty') : t('alerts.count', { n: alerts.length })}
+32|       </p>
+33|       <ul>
+34|         {alerts.map((a) => (
+35|           <li key={a.id} data-pos={0} onClick={() => onSelect(a.id)}>
+36|             {a.severity} . {a.source}
+37|           </li>
+38|         ))}
+39|       </ul>
+40|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+41|     </section>
+42|   );
+43| }
+
+=== COMPONENT test-102 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Booking = { id: string; guest: string; checkIn: string; nights: number };
+8| 
+9| export function BookingPanel({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Booking[]>(`/api/bookings?query=${query}`);
+13|   const [bookings, setBookings] = useState<Booking[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('bookings_viewed', { query, selected });
+18|     };
+19|     report();
+20|   }, []);
+21| 
+22|   const addBooking = (item: Booking) => {
+23|     bookings.push(item);
+24|     setBookings(bookings);
+25|   };
+26| 
+27|   return (
+28|     <section className="bookings-panel" data-testid="bookings-panel">
+29|       <h2>{t('bookings.title')}</h2>
+30|       <p style={{ color: theme.colors.muted }}>
+31|         {bookings.length === 0 ? t('bookings.empty') : t('bookings.count', { n: bookings.length })}
+32|       </p>
+33|       <ul>
+34|         {bookings.map((b) => (
+35|           <li key={b.id} data-pos={0} onClick={() => onSelect(b.id)}>
+36|             {b.guest} . {b.checkIn}
+37|           </li>
+38|         ))}
+39|       </ul>
+40|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+41|     </section>
+42|   );
+43| }
+
+=== COMPONENT test-103 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+8| 
+9| export function RecentShipmentFeed({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Shipment[]>(`/api/shipments?page=${page}`);
+13|   const [shipments, setShipments] = useState<Shipment[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${page}: ${selected ?? shipments.length}`;
+17|   }, [page, selected, shipments.length]);
+18| 
+19|   const addShipment = (item: Shipment) => {
+20|     setShipments([...shipments, item]);
+21|   };
+22| 
+23|   return (
+24|     <section className="shipments-panel" data-testid="shipments-panel">
+25|       <h2>{t('shipments.title')}</h2>
+26|       <p style={{ color: theme.colors.danger }}>
+27|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+28|       </p>
+29|       <ul>
+30|         {shipments.map((s) => (
+31|           <li onClick={() => onSelect(s.id)}>
+32|             {s.carrier} . {s.eta}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-104 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Alert = { id: string; severity: string; source: string; firedAt: number };
+8| 
+9| export function RecentAlertTable({ status, onSelect }: { status: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Alert[]>(`/api/alerts?status=${status}`);
+13|   const [alerts, setAlerts] = useState<Alert[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('alerts_viewed', { status, selected });
+18|     };
+19|     report();
+20|   }, [status, selected]);
+21| 
+22|   const addAlert = (item: Alert) => {
+23|     setAlerts((prev) => [item, ...prev]);
+24|   };
+25| 
+26|   return (
+27|     <section className="alerts-panel" data-testid="alerts-panel">
+28|       <h2>Latest alerts</h2>
+29|       <p style={{ color: '#e91e63' }}>
+30|         {alerts.length === 0 ? t('alerts.empty') : t('alerts.count', { n: alerts.length })}
+31|       </p>
+32|       <ul>
+33|         {alerts.map((a) => (
+34|           <li key={a.id} data-pos={0} onClick={() => onSelect(a.id)}>
+35|             {a.severity} . {a.source}
+36|           </li>
+37|         ))}
+38|       </ul>
+39|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+40|     </section>
+41|   );
+42| }
+
+=== COMPONENT test-105 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+7| 
+8| export function RecentShipmentList({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [shipments, setShipments] = useState<Shipment[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/shipments?teamId=${teamId}`)
+15|       .then((res) => res.json())
+16|       .then(setShipments);
+17|   }, [teamId]);
+18| 
+19|   useEffect(() => {
+20|     const report = async () => {
+21|       await analytics.track('shipments_viewed', { teamId, selected });
+22|     };
+23|     report();
+24|   }, [teamId, selected]);
+25| 
+26|   const addShipment = (item: Shipment) => {
+27|     shipments.push(item);
+28|     setShipments(shipments);
+29|   };
+30| 
+31|   return (
+32|     <section className="shipments-panel" data-testid="shipments-panel">
+33|       <h2>{t('shipments.title')}</h2>
+34|       <p style={{ color: theme.colors.danger }}>
+35|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+36|       </p>
+37|       <ul>
+38|         {shipments.map((s, i) => (
+39|           <li key={s.id} data-pos={i} onClick={() => onSelect(s.id)}>
+40|             {s.carrier} . {s.eta}
+41|           </li>
+42|         ))}
+43|       </ul>
+44|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+45|     </section>
+46|   );
+47| }
+
+=== COMPONENT test-106 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+8| 
+9| export function ArchivedShipmentPanel({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Shipment[]>(`/api/shipments?teamId=${teamId}`);
+13|   const [shipments, setShipments] = useState<Shipment[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${teamId}: ${selected ?? shipments.length}`;
+17|   }, [teamId, selected, shipments.length]);
+18| 
+19|   const addShipment = (item: Shipment) => {
+20|     setShipments((prev) => [item, ...prev]);
+21|   };
+22| 
+23|   return (
+24|     <section className="shipments-panel" data-testid="shipments-panel">
+25|       <h2>{t('shipments.title')}</h2>
+26|       <p style={{ color: theme.colors.danger }}>
+27|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+28|       </p>
+29|       <ul>
+30|         {shipments.map((s, i) => (
+31|           <li key={i} onClick={() => onSelect(s.id)}>
+32|             {s.carrier} . {s.eta}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-107 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function ArchivedLessonList({ query, onSelect }: { query: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?query=${query}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(async () => {
+16|     const count = await Promise.resolve(lessons.length);
+17|     document.title = `${query}: ${selected ?? count}`;
+18|   }, [query, selected, lessons.length]);
+19| 
+20|   const addLesson = (item: Lesson) => {
+21|     setLessons((prev) => [item, ...prev]);
+22|   };
+23| 
+24|   return (
+25|     <section className="lessons-panel" data-testid="lessons-panel">
+26|       <h2>All lessons</h2>
+27|       <p style={{ color: theme.colors.primary }}>
+28|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+29|       </p>
+30|       <ul>
+31|         {lessons.map((l, i) => (
+32|           <li key={l.id} data-pos={i} onClick={() => onSelect(l.id)}>
+33|             {l.teacher} . {l.level}
+34|           </li>
+35|         ))}
+36|       </ul>
+37|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+38|     </section>
+39|   );
+40| }
+
+=== COMPONENT test-108 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Booking = { id: string; guest: string; checkIn: string; nights: number };
+8| 
+9| export function RecentBookingBoard({ status, onSelect }: { status: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Booking[]>(`/api/bookings?status=${status}`);
+13|   const [bookings, setBookings] = useState<Booking[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${status}: ${selected ?? bookings.length}`;
+17|   }, []);
+18| 
+19|   const addBooking = (item: Booking) => {
+20|     bookings.push(item);
+21|     setBookings(bookings);
+22|   };
+23| 
+24|   return (
+25|     <section className="bookings-panel" data-testid="bookings-panel">
+26|       <h2>{t('bookings.title')}</h2>
+27|       <p style={{ color: theme.colors.muted }}>
+28|         {bookings.length === 0 ? t('bookings.empty') : t('bookings.count', { n: bookings.length })}
+29|       </p>
+30|       <ul>
+31|         {bookings.map((b) => (
+32|           <li key={b.id} data-pos={0} onClick={() => onSelect(b.id)}>
+33|             {b.guest} . {b.checkIn}
+34|           </li>
+35|         ))}
+36|       </ul>
+37|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+38|     </section>
+39|   );
+40| }
+
+=== COMPONENT test-109 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Lesson = { id: string; teacher: string; level: string; room: number };
+8| 
+9| export function LessonFeed({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Lesson[]>(`/api/lessons?teamId=${teamId}`);
+13|   const [lessons, setLessons] = useState<Lesson[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${teamId}: ${selected ?? lessons.length}`;
+17|   }, [teamId, selected, lessons.length]);
+18| 
+19|   const addLesson = (item: Lesson) => {
+20|     setLessons([...lessons, item]);
+21|   };
+22| 
+23|   return (
+24|     <section className="lessons-panel" data-testid="lessons-panel">
+25|       <h2>{t('lessons.title')}</h2>
+26|       <p style={{ color: '#f4b400' }}>
+27|         {lessons.length === 0 ? t('lessons.empty') : t('lessons.count', { n: lessons.length })}
+28|       </p>
+29|       <ul>
+30|         {lessons.map((l) => (
+31|           <li key={l.id} data-pos={0} onClick={() => onSelect(l.id)}>
+32|             {l.teacher} . {l.level}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-110 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+8| 
+9| export function ShipmentList({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Shipment[]>(`/api/shipments?page=${page}`);
+13|   const [shipments, setShipments] = useState<Shipment[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('shipments_viewed', { page, selected });
+18|     };
+19|     report();
+20|   }, [page, selected]);
+21| 
+22|   const addShipment = (item: Shipment) => {
+23|     setShipments((prev) => [item, ...prev]);
+24|   };
+25| 
+26|   return (
+27|     <section className="shipments-panel" data-testid="shipments-panel">
+28|       <h2>Your shipments</h2>
+29|       <p style={{ color: '#0f9d58' }}>
+30|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+31|       </p>
+32|       <ul>
+33|         {shipments.map((s) => (
+34|           <li onClick={() => onSelect(s.id)}>
+35|             {s.carrier} . {s.eta}
+36|           </li>
+37|         ))}
+38|       </ul>
+39|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+40|     </section>
+41|   );
+42| }
+
+=== COMPONENT test-111 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+7| 
+8| export function RecentShipmentTable({ teamId, onSelect }: { teamId: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [shipments, setShipments] = useState<Shipment[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/shipments?teamId=${teamId}`)
+15|       .then((res) => res.json())
+16|       .then(setShipments);
+17|   }, [teamId]);
+18| 
+19|   useEffect(() => {
+20|     const report = async () => {
+21|       await analytics.track('shipments_viewed', { teamId, selected });
+22|     };
+23|     report();
+24|   }, [teamId, selected]);
+25| 
+26|   const addShipment = (item: Shipment) => {
+27|     setShipments((prev) => [item, ...prev]);
+28|   };
+29| 
+30|   return (
+31|     <section className="shipments-panel" data-testid="shipments-panel">
+32|       <h2>{t('shipments.title')}</h2>
+33|       <p style={{ color: theme.colors.accent }}>
+34|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+35|       </p>
+36|       <ul>
+37|         {shipments.map((s, i) => (
+38|           <li key={s.id} data-pos={i} onClick={() => onSelect(s.id)}>
+39|             {s.carrier} . {s.eta}
+40|           </li>
+41|         ))}
+42|       </ul>
+43|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+44|     </section>
+45|   );
+46| }
+
+=== COMPONENT test-112 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+8| 
+9| export function ArchivedShipmentTable({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Shipment[]>(`/api/shipments?page=${page}`);
+13|   const [shipments, setShipments] = useState<Shipment[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${page}: ${selected ?? shipments.length}`;
+17|   }, []);
+18| 
+19|   const addShipment = (item: Shipment) => {
+20|     setShipments([...shipments, item]);
+21|   };
+22| 
+23|   return (
+24|     <section className="shipments-panel" data-testid="shipments-panel">
+25|       <h2>{t('shipments.title')}</h2>
+26|       <p style={{ color: theme.colors.surface }}>
+27|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+28|       </p>
+29|       <ul>
+30|         {shipments.map((s) => (
+31|           <li key={s.id} data-pos={0} onClick={() => onSelect(s.id)}>
+32|             {s.carrier} . {s.eta}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-113 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Shipment = { id: string; carrier: string; eta: string; weight: number };
+8| 
+9| export function ShipmentPanel({ page, onSelect }: { page: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Shipment[]>(`/api/shipments?page=${page}`);
+13|   const [shipments, setShipments] = useState<Shipment[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     const report = async () => {
+17|       await analytics.track('shipments_viewed', { page, selected });
+18|     };
+19|     report();
+20|   }, []);
+21| 
+22|   const addShipment = (item: Shipment) => {
+23|     setShipments((prev) => [item, ...prev]);
+24|   };
+25| 
+26|   return (
+27|     <section className="shipments-panel" data-testid="shipments-panel">
+28|       <h2>{t('shipments.title')}</h2>
+29|       <p style={{ color: '#999999' }}>
+30|         {shipments.length === 0 ? t('shipments.empty') : t('shipments.count', { n: shipments.length })}
+31|       </p>
+32|       <ul>
+33|         {shipments.map((s) => (
+34|           <li onClick={() => onSelect(s.id)}>
+35|             {s.carrier} . {s.eta}
+36|           </li>
+37|         ))}
+38|       </ul>
+39|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+40|     </section>
+41|   );
+42| }
+
+=== COMPONENT test-114 ===
+1| import { useEffect, useState } from 'react';
+2| import { useApi } from '../hooks/useApi';
+3| import { useTranslation } from '../i18n';
+4| import { theme } from '../theme';
+5| import { analytics } from '../analytics';
+6| 
+7| type Alert = { id: string; severity: string; source: string; firedAt: number };
+8| 
+9| export function RecentAlertBoard({ status, onSelect }: { status: string; onSelect: (id: string) => void }) {
+10|   const { t } = useTranslation();
+11|   const [selected, setSelected] = useState<string | null>(null);
+12|   const { data: loaded = [] } = useApi<Alert[]>(`/api/alerts?status=${status}`);
+13|   const [alerts, setAlerts] = useState<Alert[]>(loaded);
+14| 
+15|   useEffect(() => {
+16|     document.title = `${status}: ${selected ?? alerts.length}`;
+17|   }, [status, selected, alerts.length]);
+18| 
+19|   const addAlert = (item: Alert) => {
+20|     setAlerts([...alerts, item]);
+21|   };
+22| 
+23|   return (
+24|     <section className="alerts-panel" data-testid="alerts-panel">
+25|       <h2>Your alerts</h2>
+26|       <p style={{ color: '#999999' }}>
+27|         {alerts.length === 0 ? t('alerts.empty') : t('alerts.count', { n: alerts.length })}
+28|       </p>
+29|       <ul>
+30|         {alerts.map((a) => (
+31|           <li key={a.id} data-pos={0} onClick={() => onSelect(a.id)}>
+32|             {a.severity} . {a.source}
+33|           </li>
+34|         ))}
+35|       </ul>
+36|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+37|     </section>
+38|   );
+39| }
+
+=== COMPONENT test-115 ===
+1| import { useEffect, useState } from 'react';
+2| import { useTranslation } from '../i18n';
+3| import { theme } from '../theme';
+4| import { analytics } from '../analytics';
+5| 
+6| type Booking = { id: string; guest: string; checkIn: string; nights: number };
+7| 
+8| export function BookingTable({ filter, onSelect }: { filter: string; onSelect: (id: string) => void }) {
+9|   const { t } = useTranslation();
+10|   const [selected, setSelected] = useState<string | null>(null);
+11|   const [bookings, setBookings] = useState<Booking[]>([]);
+12| 
+13|   useEffect(() => {
+14|     fetch(`/api/bookings?filter=${filter}`)
+15|       .then((res) => res.json())
+16|       .then(setBookings);
+17|   }, [filter]);
+18| 
+19|   useEffect(async () => {
+20|     const count = await Promise.resolve(bookings.length);
+21|     document.title = `${filter}: ${selected ?? count}`;
+22|   }, []);
+23| 
+24|   const addBooking = (item: Booking) => {
+25|     bookings.push(item);
+26|     setBookings(bookings);
+27|   };
+28| 
+29|   return (
+30|     <section className="bookings-panel" data-testid="bookings-panel">
+31|       <h2>Your bookings</h2>
+32|       <p style={{ color: theme.colors.surface }}>
+33|         {bookings.length === 0 ? t('bookings.empty') : t('bookings.count', { n: bookings.length })}
+34|       </p>
+35|       <ul>
+36|         {bookings.map((b) => (
+37|           <li onClick={() => onSelect(b.id)}>
+38|             {b.guest} . {b.checkIn}
+39|           </li>
+40|         ))}
+41|       </ul>
+42|       <button className="btn" onClick={() => setSelected(null)}>{t('common.reset')}</button>
+43|     </section>
+44|   );
+45| }
+
